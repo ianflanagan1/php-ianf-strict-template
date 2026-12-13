@@ -18,9 +18,9 @@ Run each as `devbox run -- task <name>`:
 
 A change to `template/` is checked only by `check`, since `pre-commit` doesn't install the project it makes: run `devbox run -- task check` before committing one.
 
-Parallel agent sessions each work in a slot of the agent worktree pool (`task agent:start`; see `~/projects/agent-worktrees/README.md`), configured by `.agent-worktrees.toml`. A slot is at `~/agent-worktrees/php/php-ianf-strict-template/slot-NN`, so a path to anything outside the repository must not be relative.
+Parallel agent sessions each work in a slot of the agent worktree pool (`task agent:start`; see `~/projects/go/agent-worktrees/README.md`), configured by `.agent-worktrees.toml`. A slot is at `~/agent-worktrees/php/php-ianf-strict-template/slot-NN`, so a path to anything outside the repository must not be relative.
 
-@~/projects/agent-worktrees/AGENT.md
+@~/projects/go/agent-worktrees/AGENT.md
 
 ## Depends on a repository being phased out
 
