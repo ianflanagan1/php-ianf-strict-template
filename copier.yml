@@ -23,13 +23,11 @@ integration:
     "pr-rebase: branches are rebased and land through pull requests": pr-rebase
     "pr-merge: branches merge the trunk in and land through pull requests": pr-merge
 
+# composer.json's require.php is this release's minor; the preset's lint fails unless it is the one
+# php-preset-ianf-strict-2's plugin.json pins.
 php_version:
   type: str
   default: 8.5.12
-
-composer_version:
-  type: str
-  default: 2.10.3
 
 # The root namespace's last segment: the repository's name in PascalCase (php-ianf-strict-baseline → PhpIanfStrictBaseline).
 namespace:

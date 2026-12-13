@@ -1,31 +1,80 @@
-version: '3'
+version: "3"
+
+# Each task runs the one of the same name in php-preset-ianf-strict-2's
+# Taskfile.project.yml, which composer install puts in vendor/.
+vars:
+  PRESET_TASKS: vendor/ianflanagan1/php-preset-ianf-strict-2/Taskfile.project.yml
+
+includes:
+  # The agent worktree pool: task agent:start, agent:land, agent:status.
+  agent:
+    taskfile: ~/projects/agent-worktrees/Taskfile.agent.yml
+    optional: true
 
 tasks:
   setup:
-    desc: Install dependencies from the lockfile and let direnv load the devbox environment
+    desc: Install dependencies from the lockfile, use the committed git hooks, and let direnv load the devbox environment
     cmds:
-      - 'composer install --no-interaction'
-      - 'if command -v devbox >/dev/null && command -v direnv >/dev/null; then direnv allow; fi'
+      - composer install --no-interaction --no-progress
+      # The pre-commit hook runs task pre-commit. Git reads a relative hooks path from the
+      # top of the working tree, so each agent slot runs its own copy of .githooks.
+      - git config core.hooksPath .githooks
+      - task -t {{.PRESET_TASKS}} setup
+
+  pre-commit:
+    desc: With everything staged, fix what the fixers can, lint, analyze, run the unit tests and stage the fixes; the git pre-commit hook runs it
+    # The fixers and checks work on the files on disk, not the index, so what
+    # is committed must be exactly the working tree: no unstaged change and no
+    # untracked file that isn't ignored.
+    preconditions:
+      - sh: git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]
+        msg: "Unstaged or untracked changes: run git add -A, then commit again"
+    cmds:
+      - task -t {{.PRESET_TASKS}} pre-commit
+      # Stage what the fixers changed, so it goes into the commit; git reads
+      # the index again after the hook. Nothing partly staged can be lost: the
+      # precondition made the index match the working tree before the fixers
+      # ran, so the working tree now holds the staged changes plus the fixers'
+      # own, and nothing else.
+      - git add -A
 
   check:
-    desc: composer.json, php-ianf-strict-baseline verify, the tests, PHPStan, deptrac, Pint and the COUPLED tags
+    desc: For CI. Fail where a fixer would change a file, lint, analyze, and run every test and the mutation tests; changes nothing
     cmds:
-      - 'composer validate --strict'
-      - 'vendor/bin/php-ianf-strict-baseline verify'
-      - 'vendor/bin/phpunit --colors=never'
-      - 'vendor/bin/phpstan analyse --no-progress'
-      - 'vendor/bin/deptrac analyse --no-progress'
-      - 'vendor/bin/pint --test'
-      - coupled-tags-lint
+      - task -t {{.PRESET_TASKS}} check
 
-  format:
-    desc: Format every file
+  fix:
+    desc: Apply every fixer's fixes; fails only when a tool errors, never on a finding it can't fix
     cmds:
-      - 'vendor/bin/pint'
+      - task -t {{.PRESET_TASKS}} fix
 
-  lint-file:
-    desc: 'Format and analyse the PHP files given after --, leaving other files alone: task lint-file -- <file>...'
-    vars:
-      PHP_FILES: '{{range .CLI_ARGS_LIST}}{{if or (hasSuffix ".php" .) (hasPrefix "bin/" .)}}{{shellQuote .}} {{end}}{{end}}'
+  fix:check:
+    desc: Run every fixer without fixing; fails if any would change a file
     cmds:
-      - '{{if .PHP_FILES}}vendor/bin/pint {{.PHP_FILES}} && vendor/bin/phpstan analyse --no-progress {{.PHP_FILES}}{{end}}'
+      - task -t {{.PRESET_TASKS}} fix:check
+
+  lint:
+    desc: Check the project's own rules (composer.json and its lock, pinned PHP, the baseline's verify, no suppression comments, no settings of its own, coupled markers); reports, fixes nothing
+    cmds:
+      - task -t {{.PRESET_TASKS}} lint
+
+  analyze:
+    desc: PHPStan, deptrac and composer audit; reports, fixes nothing
+    cmds:
+      - task -t {{.PRESET_TASKS}} analyze
+
+  test:unit:
+    desc: The unit tests, every test not in the integration group
+    cmds:
+      - task -t {{.PRESET_TASKS}} test:unit
+
+  test:all:
+    desc: Every test, including those in the integration group, which need real outside services
+    aliases: [test]
+    cmds:
+      - task -t {{.PRESET_TASKS}} test:all
+
+  test:mutation:
+    desc: Infection over src/, every test run against each mutant; fails unless every mutant is killed and every line covered
+    cmds:
+      - task -t {{.PRESET_TASKS}} test:mutation
