@@ -33,7 +33,12 @@ merges what changed in the template since the project was made (it reads `.copie
 ## Development
 
 ```sh
-devbox run -- task check   # generate a project and run its check
+devbox run -- task setup   # once after cloning: turn on the git pre-commit hook
+devbox run -- task check   # generate a project, install it and run its own check
 ```
 
+Before each commit the hook runs `task pre-commit`, which generates a project from the template without installing it and checks what it declares, in about a second. Stage everything first (`git add -A`): the hook refuses a commit that leaves changes unstaged or files untracked. `task check`, which CI runs, also installs the generated project and runs its own `check`, which takes about half a minute.
+
 `devbox run -- task check BASELINE=/path/to/php-ianf-strict-baseline` installs php-ianf-strict-baseline from a local checkout, to try changes that aren't pushed yet.
+
+To run parallel Claude Code sessions, each in its own worktree, start each with `task agent:start` from the repository root. That needs the agent-worktrees repository checked out at `~/projects/agent-worktrees`; the other tasks work without it.

@@ -1,20 +1,78 @@
 version: '3'
 
+includes:
+  # The agent worktree pool: task agent:start, agent:land, agent:status.
+  agent:
+    taskfile: ~/projects/agent-worktrees/Taskfile.agent.yml
+    optional: true
+
 tasks:
   setup:
-    desc: Let direnv load the devbox environment
+    desc: Use the committed git hooks, and let direnv load the devbox environment
     cmds:
+      # The pre-commit hook runs task pre-commit. Git reads a relative hooks path from the
+      # top of the working tree, so each agent slot runs its own copy of .githooks.
+      - git config core.hooksPath .githooks
       - if command -v devbox >/dev/null && command -v direnv >/dev/null; then direnv allow; fi
 
-  check:
-    desc: Generate a project from the template and run its own check
+  pre-commit:
+    desc: With everything staged, fix what the fixers can, lint, analyze, run the unit tests and stage the fixes; the git pre-commit hook runs it
+    # The fixers and checks work on the files on disk, not the index, so what
+    # is committed must be exactly the working tree: no unstaged change and no
+    # untracked file that isn't ignored.
+    preconditions:
+      - sh: git diff --quiet && [ -z "$(git ls-files --others --exclude-standard)" ]
+        msg: 'Unstaged or untracked changes: run git add -A, then commit again'
     cmds:
-      - task: test
+      - task: fix
+      - task: lint
+      - task: analyze
+      - task: test:unit
+      # Stage what the fixers changed, so it goes into the commit; git reads
+      # the index again after the hook.
+      - git add -A
 
-  test:
+  check:
+    desc: For CI. Fail where a fixer would change a file, lint, analyze and run every test; changes nothing
+    cmds:
+      - task: fix:check
+      - task: lint
+      - task: analyze
+      - task: test:all
+
+  fix:
+    desc: Apply every fixer's fixes; there are none, since the template's files are checked in the project it makes
+    cmds: []
+
+  fix:check:
+    desc: Run every fixer without fixing; there are none, since the template's files are checked in the project it makes
+    cmds: []
+
+  lint:
+    desc: Check the project's own rules; there are none beyond what test:unit checks of the project the template makes
+    cmds: []
+
+  analyze:
+    desc: Analyze the code; the template has none of its own, and test:all analyzes the project it makes
+    cmds: []
+
+  test:unit:
+    desc: Generate a project from the template, and check what it declares, without installing it
+    cmds:
+      - task: sample
+        vars: { CHECK_SAMPLE: '' }
+
+  test:all:
     desc: >-
-      Generate a project from the template and run its own check, php-ianf-strict-baseline verify included. BASELINE is a local
+      Generate a project from the template, check what it declares, and run its own check. BASELINE is a local
       php-ianf-strict-baseline checkout to install from instead of GitHub, to try a baseline that isn't pushed yet.
+    aliases: [test]
+    cmds:
+      - task: sample
+        vars: { CHECK_SAMPLE: 'yes', BASELINE: '{{.BASELINE}}' }
+
+  sample:
+    internal: true
     vars:
       OUT:
         sh: mktemp -d
@@ -24,10 +82,10 @@ tasks:
         copier copy --trust --defaults --quiet
         --data project_name=sample-app --data description='A sample project' --data integration=pr-rebase
         {{if .BASELINE}}--data baseline_path={{shellQuote .BASELINE}}{{end}}
+        {{if not .CHECK_SAMPLE}}--skip-tasks{{end}}
         . {{shellQuote .OUT}}/sample-app
       # The project declares the integration mode it was given, which repo-list and repo-fix read.
       - grep --quiet --line-regexp 'integration = "pr-rebase"' {{shellQuote .OUT}}/sample-app/.config/ianf-repo-tools.toml
       # The root namespace is the repository's name in PascalCase.
       - grep --quiet --fixed-strings '"IanFlanagan\\SampleApp\\"' {{shellQuote .OUT}}/sample-app/composer.json
-      - git -C {{shellQuote .OUT}}/sample-app init --quiet
-      - cd {{shellQuote .OUT}}/sample-app && devbox run -- task check
+      - '{{if .CHECK_SAMPLE}}git -C {{shellQuote .OUT}}/sample-app init --quiet && cd {{shellQuote .OUT}}/sample-app && devbox run -- task check{{end}}'
