@@ -21,3 +21,7 @@ A change to `template/` is checked only by `check`, since `pre-commit` doesn't i
 Parallel agent sessions each work in a slot of the agent worktree pool (`task agent:start`; see `~/projects/agent-worktrees/README.md`), configured by `.agent-worktrees.toml`. A slot is at `~/agent-worktrees/php/php-ianf-strict-template/slot-NN`, so a path to anything outside the repository must not be relative.
 
 @~/projects/agent-worktrees/AGENT.md
+
+## Depends on a repository being phased out
+
+php-ianf-strict-baseline is being phased out, replaced by the PHP preset. The template's `composer.json.jinja` lists the baseline's GitHub repository, generated projects run `php-ianf-strict-baseline verify` in `lint`, and `BASELINE=<checkout>` installs it from a local checkout. When its rules move into the preset or a package of their own, drop all three here.
