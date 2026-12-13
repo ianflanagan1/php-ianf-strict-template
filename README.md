@@ -10,15 +10,17 @@ copier copy --trust gh:ianflanagan1/php-ianf-strict-template my-project
 
 ## What a project gets
 
-- devbox pinning PHP, Composer and go-task, and a `Taskfile.yml` with `setup`, `check`, `format` and `lint-file` tasks (`lint-file` is what the [static-checks](https://github.com/ianflanagan1/static-checks) hooks run on each edited file)
-- php-ianf-strict-baseline's PHPStan, deptrac and Pint configs, with `php-ianf-strict-baseline verify` in `check`
+- [php-preset-ianf-strict-2](https://github.com/ianflanagan1/php-preset-ianf-strict-2) in `require-dev`, which pins PHPStan, deptrac, Pint, PHPUnit, Rector, Infection and php-ianf-strict-baseline, and holds their settings: the project has none of its own
+- a `devbox.json` that includes the preset's `plugin.json`, which pins PHP, Composer, pcov, go-task and coupled
+- a `Taskfile.yml` whose tasks run the preset's: `pre-commit`, which a git pre-commit hook in `.githooks/` runs, `check` for CI, and `fix`, `fix:check`, `lint`, `analyze`, `test:unit`, `test:all` and `test:mutation`
+- `.agent-worktrees.toml`, so parallel Claude Code sessions can each work in a slot of the agent worktree pool
 - the Composer name `ianflanagan1/<name>` and the root namespace `IanFlanagan\<Name>\` on `src/`, from the project name
-- an entrypoint in `bin/<name>`, empty `src/` and `tests/`, PHPUnit, a GitHub Actions workflow that runs `devbox run -- task check`
-- a `.gitignore` with `/cache/`, where PHPStan, deptrac and PHPUnit keep their caches
+- an entrypoint in `bin/<name>`, empty `src/` and `tests/`, and a GitHub Actions workflow that runs `devbox run -- task check`
+- a `.gitignore` with `/cache/`, where the tools keep their caches
 - a `CLAUDE.md` to fill in
 - `.config/ianf-repo-tools.toml` with the integration mode you choose (`direct`, `pr-rebase` or `pr-merge`), which [repo-list and repo-fix](https://github.com/ianflanagan1/repo-tools) read; there's no default
 
-php-ianf-strict-baseline has no releases yet, so a project requires its `dev-main` from GitHub, and `composer.lock` pins the commit. Unlike ts-ianf-strict-baseline, it doesn't ship the `check` task's commands, so they live in the project's `Taskfile.yml`.
+The preset isn't published yet, so a project names its checkout, `$HOME/projects/php/presets/php-preset-ianf-strict-2`, in a Composer path repository, and the workflow can't pass in CI until it is. php-ianf-strict-baseline and rector-name-all-arguments have no releases yet, so a project requires their `dev-main` from GitHub, and `composer.lock` pins the commit.
 
 ## Keeping a project current
 
