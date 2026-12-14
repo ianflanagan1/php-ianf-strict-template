@@ -6,6 +6,13 @@
 # what its fixers change after the rebase.
 land_verify = "pre-commit"
 
+# Gitignored cache folders handed from each land to the next acquire, so a
+# change on main is analysed about once in the pool rather than once per
+# slot. The preset's phpstan.neon sets tmpDir to cache/phpstan, which puts
+# PHPStan's result cache there; it records relative paths and content
+# hashes, so a copy in another slot is used as it is.
+snapshot = ["cache/phpstan"]
+
 # Each watched lockfile's setup command, run in a slot when the lockfile
 # differs from the one the slot last ran it for. The slot installs its own
 # vendor/ from composer.lock; it never shares the main checkout's.
